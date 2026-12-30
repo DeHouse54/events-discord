@@ -32,7 +32,11 @@ def lire_events():
     events = {}
     for numero in range(1, 11):
         url_page = PAGE if numero == 1 else f"{PAGE}/page/{numero}"
-        reponse = requests.get(url_page, timeout=30)
+        reponse = requests.get(
+            url_page,
+            headers={"User-Agent": "events-discord/1.0 (+https://github.com/DeHouse54/events-discord)"},
+            timeout=15,
+        )
         if numero > 1 and reponse.status_code == 404:
             break
         reponse.raise_for_status()
@@ -50,7 +54,7 @@ def lire_events():
 
 
 def trouver_tag(texte):
-    # Les tags sont affichés avant le titre : on garde le premier rencontré.
+    # Le tag qui apparaît le premier dans le texte (le titre), pas dans la liste.
     trouves = []
     for tag in TAGS:
         m = re.search(rf"(?<!\w){re.escape(tag)}(?!\w)", texte)
@@ -60,35 +64,62 @@ def trouver_tag(texte):
 
 
 def envoyer(webhook, contenu):
-    while True:
-        r = requests.post(webhook, json={"content": contenu}, timeout=30)
-        if r.status_code != 429:  # 429 = trop de messages, on patiente
+    if not isinstance(webhook, str) or not webhook.strip():
+        raise ValueError("URL de webhook vide : aucun envoi effectué.")
+    webhook = webhook.strip()
+    for debut in range(0, len(contenu), 1900):
+        morceau = contenu[debut:debut + 1900]
+        while True:
+            r = requests.post(
+                webhook,
+                json={"content": morceau, "allowed_mentions": {"parse": []}},
+                timeout=15,
+            )
+            if r.status_code == 429:  # Discord demande d'attendre
+                time.sleep(r.json().get("retry_after", 5))
+                continue
             r.raise_for_status()
-            return
-        time.sleep(r.json().get("retry_after", 5))
+            break
 
 
 def main():
+    if not isinstance(WEBHOOKS, dict) or not any(
+        isinstance(url, str) and url.strip() for url in WEBHOOKS.values()
+    ):
+        raise ValueError(
+            "WEBHOOKS est vide ou mal formé : aucun envoi, "
+            "aucun événement marqué comme envoyé."
+        )
     envoyes = set(json.loads(ENVOYES.read_text())) if ENVOYES.exists() else set()
     events = lire_events()
     if not events:
         raise SystemExit("Aucun event trouvé : la page a peut-être changé.")
-
+    echecs = []
     for url, texte in events.items():
         if url in envoyes:
             continue
         tag = trouver_tag(texte)
         webhook = WEBHOOKS.get(tag)
-        if not webhook:
-            continue  # pas de webhook : on ne fait rien
+        if not isinstance(webhook, str) or not webhook.strip():
+            continue  # pas de webhook pour ce jeu (ou tag inconnu)
         date = re.search(r"\S+\s+\d{1,2}\s+\d{1,2}:\d{2}", texte)
         contenu = MESSAGE.format(
             jeu=tag, date=date.group() if date else "(voir la page)", lien=url
         )
-        envoyer(webhook, contenu)
+        try:
+            envoyer(webhook, contenu)
+        except requests.RequestException as erreur:
+            print(f"Avertissement : échec d'envoi pour {tag} ({url}) : {erreur}")
+            echecs.append(url)
+            continue
         envoyes.add(url)
         ENVOYES.write_text(json.dumps(sorted(envoyes), indent=2))
         time.sleep(1)
+    if echecs:
+        raise RuntimeError(
+            f"{len(echecs)} envoi(s) en échec ; les envois réussis sont déjà "
+            "sauvegardés, les échecs seront retentés au prochain run."
+        )
 
 
 if __name__ == "__main__":
