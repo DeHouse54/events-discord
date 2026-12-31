@@ -23,6 +23,7 @@ jobs:
       - run: python events_discord.py
         env:
           WEBHOOKS: ${{ secrets.WEBHOOKS }}
+          ROLES: ${{ secrets.ROLES }}
       - name: Mémoriser les events envoyés
         if: always()
         run: |
