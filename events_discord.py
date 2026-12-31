@@ -15,12 +15,13 @@ ENVOYES = Path("envoyes.json")
 FUSEAU = ZoneInfo("Europe/Brussels")
 
 # Tags de jeux reconnus. Un event avec un de ces tags part dans le salon du jeu.
+# Retirer un jeu de cette liste l'envoie dans #event-à-venir (règle JCC/JDS/JDR).
 TAGS = [
-    "Cyberpunk JCC", "Echoes of Astra", "Riftbound TCG",
+    "Altered", "Cyberpunk JCC", "Echoes of Astra", "Riftbound TCG",
     "Flesh and Blood", "Lorcana", "Rise", "Star Wars Unlimited",
-    "Dice Throne", "Unmatched", "7 Wonders",
+    "Dice Throne", "Unmatched", "7 Wonders", "Forêt Mixte",
     "Les Aventuriers du Rail", "Duel pour Cardia", "King of Tokyo et Cie",
-    "Heat",
+    "Heat", "Toy Battle",
 ]
 
 # Badges de catégorie du site -> clé de correspondance (salon #event-à-venir,
@@ -31,15 +32,10 @@ CATEGORIES = {
     "Jeu de rôle": "JDR",
 }
 
-# Secret WEBHOOKS : tag de jeu, "JCC"/"JDS"/"JDR" ou "Défaut" -> URL du webhook.
-# Exemple : {"Rise": "https://discord.com/api/webhooks/...",
-#            "JCC": "https://...", "Défaut": "https://..."}
+# Secret WEBHOOKS : tag de jeu ou "Défaut" -> URL du webhook.
 WEBHOOKS = json.loads(os.environ["WEBHOOKS"])
 
-# Secret ROLES (optionnel) : même clés -> ID du rôle Discord à mentionner.
-# Exemple : {"Rise": "123456789012345678", "JDS": "987654321098765432"}
-# Les rôles peuvent rester non mentionnables par les membres : un webhook
-# créé par un utilisateur peut quand même les mentionner.
+# Secret ROLES (optionnel) : tag de jeu, "JCC", "JDS" ou "JDR" -> ID du rôle.
 ROLES = json.loads(os.environ.get("ROLES", "{}"))
 
 JOURS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
@@ -48,7 +44,6 @@ MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet",
 
 
 def formater_date(iso):
-    """'2027-01-02T09:00:00' (UTC sur le site) -> 'samedi 2 janvier à 10h00'."""
     try:
         debut = datetime.fromisoformat(iso).replace(tzinfo=timezone.utc)
     except (TypeError, ValueError):
@@ -101,7 +96,6 @@ def extraire_carte(lien):
 
 
 def trouver_tag(texte_carte):
-    # Le tag qui apparaît le premier dans le texte (le badge), pas dans la liste.
     trouves = []
     for tag in TAGS:
         m = re.search(rf"(?<!\w){re.escape(tag)}(?!\w)", texte_carte)
@@ -111,12 +105,6 @@ def trouver_tag(texte_carte):
 
 
 def router(carte):
-    """Retourne (clé webhook, [clés rôles à mentionner]).
-
-    1. Tag de jeu reconnu -> salon du jeu, rôle du jeu.
-    2. Sinon -> #event-à-venir (clé "Défaut" pour le webhook),
-       mention des rôles de catégorie (JCC/JDS/JDR) selon les badges.
-    """
     tag = trouver_tag(carte["texte"])
     if tag and isinstance(WEBHOOKS.get(tag), str) and WEBHOOKS[tag].strip():
         return tag, [tag]
@@ -149,8 +137,6 @@ def envoyer(webhook, contenu, roles_a_mentionner):
         raise ValueError("URL de webhook vide : aucun envoi effectué.")
     webhook = webhook.strip()
     ids_roles = [str(ROLES[cle]) for cle in roles_a_mentionner if ROLES.get(cle)]
-    # "parse" et "roles" sont mutuellement exclusifs chez Discord :
-    # soit on autorise uniquement les rôles visés, soit on bloque tout.
     allowed = {"roles": ids_roles} if ids_roles else {"parse": []}
     for debut in range(0, len(contenu), 1900):
         morceau = contenu[debut:debut + 1900]
@@ -160,7 +146,7 @@ def envoyer(webhook, contenu, roles_a_mentionner):
                 json={"content": morceau, "allowed_mentions": allowed},
                 timeout=15,
             )
-            if r.status_code == 429:  # Discord demande d'attendre
+            if r.status_code == 429:
                 time.sleep(r.json().get("retry_after", 5))
                 continue
             r.raise_for_status()
