@@ -18,9 +18,9 @@ FUSEAU = ZoneInfo("Europe/Brussels")
 TAGS = [
     "Altered", "Cyberpunk JCC", "Echoes of Astra", "Riftbound TCG",
     "Flesh and Blood", "Lorcana", "Rise", "Star Wars Unlimited",
-    "Dice Throne", "Unmatched", "7 Wonders", "Forêt Mixte",
+    "Dice Throne", "Unmatched", "7 Wonders",
     "Les Aventuriers du Rail", "Duel pour Cardia", "King of Tokyo et Cie",
-    "Heat", "Toy Battle",
+    "Heat",
 ]
 
 # Badges de catégorie du site -> clé de correspondance (salon #event-à-venir,
