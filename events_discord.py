@@ -16,7 +16,7 @@ FUSEAU = ZoneInfo("Europe/Brussels")
 
 # Tags de jeux reconnus. Un event avec un de ces tags part dans le salon du jeu.
 TAGS = [
-    "Altered", "Cyberpunk JCC", "Echoes of Astra", "Riftbound TCG",
+    "Cyberpunk JCC", "Echoes of Astra", "Riftbound TCG",
     "Flesh and Blood", "Lorcana", "Rise", "Star Wars Unlimited",
     "Dice Throne", "Unmatched", "7 Wonders",
     "Les Aventuriers du Rail", "Duel pour Cardia", "King of Tokyo et Cie",
