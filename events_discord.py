@@ -116,7 +116,7 @@ def construire_message(carte, url, roles_a_mentionner):
     mentions = " ".join(
         f"<@&{ROLES[cle]}>" for cle in roles_a_mentionner if ROLES.get(cle)
     )
-    lignes = [f"Bep Boop Bep Boop : {mentions + ' ' if mentions else ''}📅 Nouvel event détecté !"]
+    lignes = [f"Beep Boop Beep Boop : {mentions + ' ' if mentions else ''}📅 Nouvel event détecté !"]
     if carte["titre"]:
         lignes.append(f"**{carte['titre']}**")
     details = []
